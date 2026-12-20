@@ -1,5 +1,7 @@
 # selectolax Changelog
 
+- Fix segfault when inserting into a cloned template content fragment #235
+  
 # Version 1.0.2
 
 Bugfix release for 1.0.1.

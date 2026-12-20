@@ -316,3 +316,95 @@ def test_unrelated_node_can_still_be_moved_into_template_content():
 
     assert fragment.html == "<b>x</b><span>a</span>"
     assert tree.css_first("span") is None
+
+
+def test_cloned_template_fragment_allows_move_insertion():
+    """Regression test for issue #234: cloning a template fragment used to
+    allocate a plain lxb_dom_node_t with type DOCUMENT_FRAGMENT, so reading
+    its trailing host pointer during move=True insertion segfaulted."""
+    tree = LexborHTMLParser("<template><b>x</b></template><div>a</div>")
+    cloned = tree.template_fragments()[0].clone()
+    div = tree.css_first("div")
+
+    cloned.insert_child(div, move=True)
+
+    assert cloned.parent is None
+    assert cloned.first_child.html == "<b>x</b>"
+    assert cloned.last_child.html == "<div>a</div>"
+    assert tree.css_first("div") is None
+
+    with pytest.raises(SelectolaxError, match="own subtree"):
+        cloned.insert_child(cloned, move=True)
+
+    with pytest.raises(SelectolaxError, match="own subtree"):
+        cloned.first_child.insert_child(cloned, move=True)
+
+
+@pytest.mark.parametrize(
+    "operation", ["insert_child", "insert_before", "insert_after", "replace_with"]
+)
+def test_cloned_template_fragment_child_allows_move_insertion(operation):
+    tree = LexborHTMLParser("<template><b>x</b></template><div>a</div>")
+    cloned = tree.template_fragments()[0].clone()
+    anchor = cloned.first_child
+    div = tree.css_first("div")
+
+    getattr(anchor, operation)(div, move=True)
+
+    assert tree.css_first("div") is None
+    if operation == "insert_child":
+        assert anchor.html == "<b>x<div>a</div></b>"
+    elif operation == "insert_before":
+        assert cloned.first_child.html == "<div>a</div>"
+        assert cloned.last_child.html == "<b>x</b>"
+    elif operation == "insert_after":
+        assert cloned.first_child.html == "<b>x</b>"
+        assert cloned.last_child.html == "<div>a</div>"
+    else:
+        assert cloned.first_child.html == "<div>a</div>"
+        assert cloned.last_child.html == "<div>a</div>"
+
+
+def test_copied_template_fragment_via_move_false_allows_move_insertion():
+    tree = LexborHTMLParser("<template><b>x</b></template><div></div>")
+    div = tree.css_first("div")
+
+    div.insert_child(tree.template_fragments()[0], move=False)
+    copied = div.first_child
+    copied.insert_child(tree.create_node("span"), move=True)
+
+    assert copied.parent == div
+    assert copied.first_child.html == "<b>x</b>"
+    assert copied.last_child.html == "<span></span>"
+
+    with pytest.raises(SelectolaxError, match="own subtree"):
+        copied.insert_child(div, move=True)
+
+
+def test_cross_document_copied_template_fragment_allows_move_insertion():
+    src = LexborHTMLParser("<template><b>x</b></template>")
+    dst = LexborHTMLParser("<div></div>")
+    div = dst.css_first("div")
+
+    div.insert_child(src.template_fragments()[0], move=True)
+    del src
+
+    copied = div.first_child
+    copied.insert_child(dst.create_node("span"), move=True)
+
+    assert copied.parent == div
+    assert copied.first_child.html == "<b>x</b>"
+    assert copied.last_child.html == "<span></span>"
+
+
+def test_cloned_parser_handles_template_fragment_copy():
+    dst = LexborHTMLParser("<div>a</div>").clone()
+    src = LexborHTMLParser("<template><b>y</b></template>")
+    div = dst.css_first("div")
+
+    div.insert_child(src.template_fragments()[0], move=False)
+    copied = div.last_child
+    copied.insert_child(dst.create_node("span"), move=True)
+
+    assert copied.first_child.html == "<b>y</b>"
+    assert copied.last_child.html == "<span></span>"

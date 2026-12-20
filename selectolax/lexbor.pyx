@@ -77,6 +77,13 @@ class LexborDocumentOptions(IntFlag):
     WO_EVENTS = 1 << 0
 
 
+cdef inline lxb_html_document_t* _create_html_document() noexcept nogil:
+    cdef lxb_html_document_t* document = lxb_html_document_create()
+    if document != NULL:
+        selectolax_install_clone_interface(document)
+    return document
+
+
 cdef lxb_dom_node_t* _clone_node_into_document(
     lxb_html_document_t* document, lxb_dom_node_t* node
 ) except NULL:
@@ -446,7 +453,7 @@ cdef class LexborHTMLParser:
             If the underlying Lexbor document cannot be created.
         """
         with nogil:
-            self.document = lxb_html_document_create()
+            self.document = _create_html_document()
 
         if self.document == NULL:
             PyErr_SetObject(SelectolaxError, "Failed to initialize object for HTML Document.")
@@ -1310,7 +1317,7 @@ cdef class LexborHTMLParser:
         cdef LexborHTMLParser cls
 
         with nogil:
-            cloned_document = lxb_html_document_create()
+            cloned_document = _create_html_document()
 
         if cloned_document == NULL:
             raise SelectolaxError("Can't create a new document")

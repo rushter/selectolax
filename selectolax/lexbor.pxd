@@ -446,6 +446,8 @@ cdef extern from "lexbor/dom/dom.h":
 # here where the real headers and struct layout are available.
 cdef extern from *:
     """
+    #include "lexbor/dom/interfaces/document_fragment.h"
+    #include "lexbor/html/interface.h"
     #include "lexbor/html/interfaces/template_element.h"
 
     static inline lxb_dom_node_t *
@@ -472,9 +474,47 @@ cdef extern from *:
         return lxb_dom_interface_node(
                    ((lxb_dom_document_fragment_t *) content)->host);
     }
+
+    /* Upstream lxb_html_interface_clone() has no DOCUMENT_FRAGMENT case and
+     * falls back to lxb_dom_node_interface_clone(), allocating a plain
+     * lxb_dom_node_t whose type is still LXB_DOM_NODE_TYPE_DOCUMENT_FRAGMENT.
+     * Any later read of the fragment's trailing ``host`` field (for example in
+     * _is_inclusive_ancestor() during move=True insertion) then reads past the
+     * end of the allocation and can segfault. */
+    static lxb_dom_interface_t *
+    selectolax_clone_interface(lxb_dom_document_t *document,
+                               const lxb_dom_interface_t *intrfc)
+    {
+        const lxb_dom_node_t *node = intrfc;
+        lxb_dom_document_t *dst_doc;
+        lxb_dom_document_fragment_t *frag;
+
+        if (node->type == LXB_DOM_NODE_TYPE_DOCUMENT_FRAGMENT) {
+            dst_doc = document != NULL ? document : node->owner_document;
+            frag = lxb_dom_document_fragment_interface_create(dst_doc);
+            if (frag == NULL) {
+                return NULL;
+            }
+            if (lxb_dom_node_interface_copy(
+                    lxb_dom_interface_node(frag), node, false
+                ) != LXB_STATUS_OK) {
+                return lxb_dom_document_fragment_interface_destroy(frag);
+            }
+            return frag;
+        }
+
+        return lxb_html_interface_clone(document, intrfc);
+    }
+
+    static inline void
+    selectolax_install_clone_interface(lxb_html_document_t *document)
+    {
+        document->dom_document.clone_interface = selectolax_clone_interface;
+    }
     """
     lxb_dom_node_t *selectolax_template_content(lxb_dom_node_t *node) nogil
     lxb_dom_node_t *selectolax_template_content_host(lxb_dom_node_t *content) nogil
+    void selectolax_install_clone_interface(lxb_html_document_t *document) nogil
 
 
 cdef extern from "lexbor/dom/interfaces/element.h" nogil:

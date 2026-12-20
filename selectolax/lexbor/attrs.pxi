@@ -180,6 +180,13 @@ cdef class LexborAttributes:
     def __setitem__(self, str key, object value):
         if not key:
             raise ValueError("Attribute name cannot be empty")
+        # A name containing whitespace, quotes, "/", ">", "=" or a control
+        # character cannot be written back as a single attribute: it would
+        # serialize as markup that reparses into different attributes (or,
+        # for ">", ends the tag early). Reject it instead of storing it.
+        for char in key:
+            if char in " \t\n\r\f\"'/>=" or ord(char) < 0x20 or ord(char) == 0x7F:
+                raise ValueError("Invalid attribute name %r" % key)
         bytes_key = key.encode(_ENCODING)
         cdef bytes bytes_value
         cdef lxb_dom_attr_t *attr

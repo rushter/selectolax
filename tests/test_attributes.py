@@ -405,3 +405,22 @@ def test_empty_attribute_lexbor():
     div = create_tag("div")
     div.attrs["hidden"] = None
     assert div.html == '<div hidden=""></div>'
+
+
+def test_attrs_setitem_rejects_invalid_attribute_names():
+    parser = LexborHTMLParser('<div id="a"></div>')
+    div = parser.root.css_first("div")
+    attrs = div.attrs
+
+    for name in ("bad attr", "a=b", "a/b", "a>b", 'a"b', "a'b", "a\tb", "a\nb", "\x00a"):
+        with pytest.raises(ValueError, match="Invalid attribute name"):
+            attrs[name] = "v"
+        with pytest.raises(ValueError, match="Invalid attribute name"):
+            attrs[name] = None
+
+    assert div.html == '<div id="a"></div>'
+
+    # Names the HTML parser itself accepts keep working.
+    for name in ("data-x", "xml:lang", "xlink:href", "_a", "a.b", "caf\u00e9"):
+        attrs[name] = "v"
+        assert attrs[name] == "v"

@@ -1,6 +1,8 @@
 # selectolax Changelog
 
 - Fix segfault when inserting into a cloned template content fragment #235
+- Fix `attrs[name] = value` overwriting an attribute that shares its local name, such as
+  `xlink:href` when setting `href`.
   
 # Version 1.0.2
 

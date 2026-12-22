@@ -345,6 +345,48 @@ def test_attrs_removes_the_attribute_it_looked_up():
         assert "href" not in node.attrs, html
 
 
+def test_attrs_sets_the_attribute_it_looked_up():
+    # __setitem__ used to resolve the name through lexbor, which could overwrite
+    # the attribute sharing a local name instead of the requested one.
+    for html, selector in _SHARED_LOCAL_NAME:
+        node = LexborHTMLParser(html).css_first(selector)
+        node.attrs["href"] = "/new"
+        assert node.attributes == {"href": "/new", "xlink:href": "/xlinked"}, html
+
+        node.attrs["xlink:href"] = "/new-xlinked"
+        assert node.attributes == {"href": "/new", "xlink:href": "/new-xlinked"}, html
+
+        node.attrs["href"] = None
+        assert node.attributes == {"href": None, "xlink:href": "/new-xlinked"}, html
+
+
+@pytest.mark.parametrize("value", ["/new", "", None])
+def test_attrs_adds_an_attribute_next_to_one_sharing_its_local_name(value):
+    # Only `xlink:href` is set, so `href` is a new attribute.
+    parser = LexborHTMLParser('<svg><use xlink:href="/xlinked"></use></svg>')
+    node = parser.css_first("use")
+    node.attrs["href"] = value
+
+    assert node.attributes == {"xlink:href": "/xlinked", "href": value}
+    assert node.attrs["href"] == value
+    del node.attrs["href"]
+    assert node.attributes == {"xlink:href": "/xlinked"}
+
+
+def test_attrs_setitem_keeps_the_case_rules_of_the_element():
+    # HTML elements have lowercase attribute names, SVG elements keep the case.
+    parser = LexborHTMLParser('<div></div><svg viewBox="0 0 1 1"></svg>')
+    div = parser.css_first("div")
+    div.attrs["DATA-X"] = "1"
+    div.attrs["data-x"] = "2"
+    assert div.html == '<div data-x="2"></div>'
+
+    svg = parser.css_first("svg")
+    svg.attrs["viewBox"] = "0 0 2 2"
+    svg.attrs["preserveAspectRatio"] = "none"
+    assert svg.html == '<svg viewBox="0 0 2 2" preserveAspectRatio="none"></svg>'
+
+
 def test_attrs_prefixed_name_is_not_reachable_by_its_local_name():
     # Only `xlink:href` is set, so there is no `href` attribute to find. As with
     # Element.getAttribute() in the DOM standard, a lookup matches the qualified

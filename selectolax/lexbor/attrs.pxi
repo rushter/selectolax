@@ -109,6 +109,43 @@ cdef inline lxb_status_t _remove_attr(lxb_dom_node_t *node, lxb_dom_attr_t *attr
     return LXB_STATUS_OK
 
 
+cdef inline lxb_dom_attr_t* _set_attr(
+    lxb_dom_node_t *node,
+    const lxb_char_t *name,
+    size_t name_len,
+    const lxb_char_t *value,
+    size_t value_len,
+) noexcept nogil:
+    """Set the attribute of ``node`` whose qualified name is ``name``.
+
+    Mirrors ``lxb_dom_element_set_attribute()``, which also accepts a match on
+    the local name and so would overwrite ``xlink:href`` when asked for ``href``.
+
+    Returns
+    -------
+    lxb_dom_attr_t *
+        The attribute that was changed or added, or ``NULL`` when out of memory.
+    """
+    cdef lxb_dom_attr_t *attr = _attr_by_qualified_name(node, name, name_len)
+
+    if attr != NULL:
+        if lxb_dom_attr_set_value(attr, value, value_len) != LXB_STATUS_OK:
+            return NULL
+        return attr
+
+    attr = lxb_dom_attr_interface_create(node.owner_document)
+    if attr == NULL:
+        return NULL
+
+    # Only HTML elements have case-insensitive attribute names.
+    attr.node.ns = node.ns
+    if (lxb_dom_attr_set_name(attr, name, name_len, node.ns == LXB_NS_HTML) != LXB_STATUS_OK
+            or lxb_dom_attr_set_value(attr, value, value_len) != LXB_STATUS_OK
+            or lxb_dom_element_attr_append(<lxb_dom_element_t *> node, attr) != LXB_STATUS_OK):
+        return lxb_dom_attr_interface_destroy(attr)
+    return attr
+
+
 @cython.final
 cdef class LexborAttributes:
     """A dict-like object that represents attributes."""
@@ -194,9 +231,9 @@ cdef class LexborAttributes:
 
         if value is None:
             # N.B. This is suboptimal, but there is not API to set empty attributes
-            attr = lxb_dom_element_set_attribute(
-                <lxb_dom_element_t *> self.node,
-                <lxb_char_t *> bytes_key, len(bytes_key),
+            attr = _set_attr(
+                self.node,
+                <const lxb_char_t *> bytes_key, len(bytes_key),
                 NULL, 0
             )
             if attr == NULL:
@@ -213,10 +250,10 @@ cdef class LexborAttributes:
 
         elif isinstance(value, str) or isinstance(value, unicode) :
             bytes_value = value.encode(_ENCODING)
-            attr = lxb_dom_element_set_attribute(
-                <lxb_dom_element_t *> self.node,
-                <lxb_char_t *> bytes_key, len(bytes_key),
-                <lxb_char_t *> bytes_value, len(bytes_value),
+            attr = _set_attr(
+                self.node,
+                <const lxb_char_t *> bytes_key, len(bytes_key),
+                <const lxb_char_t *> bytes_value, len(bytes_value),
             )
             if attr == NULL:
                 raise MemoryError("Failed to set attribute")

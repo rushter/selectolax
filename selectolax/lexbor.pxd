@@ -412,6 +412,12 @@ cdef extern from "lexbor/dom/dom.h" nogil:
     const lxb_char_t * lxb_dom_attr_value_noi(lxb_dom_attr_t *attr, size_t *len)
     lxb_dom_attr_t * lxb_dom_attr_interface_destroy(lxb_dom_attr_t *attr)
 
+    lxb_dom_attr_t * lxb_dom_attr_interface_create(lxb_dom_document_t *document)
+    lxb_status_t lxb_dom_attr_set_name(lxb_dom_attr_t *attr, const lxb_char_t *name,
+                                       size_t length, bint to_lowercase)
+    lxb_status_t lxb_dom_attr_set_value(lxb_dom_attr_t *attr,
+                                        const lxb_char_t *value, size_t value_len)
+    lxb_status_t lxb_dom_element_attr_append(lxb_dom_element_t *element, lxb_dom_attr_t *attr)
     lxb_dom_attr_t * lxb_dom_element_set_attribute(lxb_dom_element_t *element,
                                                    const lxb_char_t *qualified_name, size_t qn_len,
                                                    const lxb_char_t *value, size_t value_len)

@@ -113,7 +113,7 @@ document is ignored.
 
 .. code-block:: text
 
-
+    ������
     Привет
 
 Detection follows the HTML Standard. A byte-order mark wins over any
@@ -246,6 +246,7 @@ Find all paragraph elements with class 'p3' and examine their properties.
 
     html = """
     <body>
+        <h1>Welcome to selectolax tutorial</h1>
         <div id="text">
             <p class='p3' style='display:none;'>Excepteur <i>sint</i> occaecat cupidatat non proident</p>
             <p class='p3' vid>Lorem ipsum</p>
@@ -275,17 +276,17 @@ Find all paragraph elements with class 'p3' and examine their properties.
 .. code-block:: text
 
     ---------------------
-    Node: <p class='p3' style='display:none;'>Excepteur <i>sint</i> occaecat cupidatat non proident</p>
+    Node: <p class="p3" style="display:none;">Excepteur <i>sint</i> occaecat cupidatat non proident</p>
     attributes: {'class': 'p3', 'style': 'display:none;'}
     node text: Excepteur sint occaecat cupidatat non proident
     tag: p
     parent tag: div
-    last child inside current node: Excepteur <i>sint</i> occaecat cupidatat non proident
+    last child inside current node:  occaecat cupidatat non proident
     ---------------------
 
     ---------------------
-    Node: <p class='p3' vid>Lorem ipsum</p>
-    attributes: {'class': 'p3', 'vid': ''}
+    Node: <p class="p3" vid="">Lorem ipsum</p>
+    attributes: {'class': 'p3', 'vid': None}
     node text: Lorem ipsum
     tag: p
     parent tag: div
@@ -343,7 +344,7 @@ Ensure exactly one match exists, otherwise raise an error.
 
 .. code-block:: text
 
-    ValueError: Expected 1 match, but found 2 matches
+    Error: Expected 1 match, but found 2 matches
 
 HTML manipulation
 -----------------
@@ -407,15 +408,17 @@ You can also change HTML by setting the `.inner_html` property.
 
     node.inner_html = "<span>Test</span>"
     print("\nNew html:\n")
-    print(node.inner_html)
+    print(node.html)
 
 **Output:**
+
+.. code-block:: text
 
     Old html:
 
     <div id="main">
-    <div>Hi there</div>
-    </div>
+      <div>Hi there</div>
+     </div>
 
     New html:
 
@@ -432,6 +435,24 @@ Get parent element in the DOM tree.
 
 .. code-block:: python
 
+    from selectolax.lexbor import LexborHTMLParser
+
+    html = """
+    <body>
+        <span id="vspan"></span>
+        <h1>Welcome to selectolax tutorial</h1>
+        <div id="text">
+            <p class='p3' style='display:none;'>Excepteur <i>sint</i> occaecat cupidatat non proident</p>
+            <p class='p3' vid>Lorem ipsum</p>
+        </div>
+        <div>
+            <p id='stext'>Lorem ipsum dolor sit amet, ea quo modus meliore platonem.</p>
+        </div>
+    </body>
+    """
+
+    parser = LexborHTMLParser(html)
+
     # Print parent of p#stext
     print(parser.css_first('p#stext').parent.html)
 
@@ -440,7 +461,7 @@ Get parent element in the DOM tree.
 .. code-block:: text
 
     <div>
-            <p id='stext'>Lorem ipsum dolor sit amet, ea quo modus meliore platonem.</p>
+            <p id="stext">Lorem ipsum dolor sit amet, ea quo modus meliore platonem.</p>
         </div>
 
 Nested Selectors
@@ -458,7 +479,7 @@ Chain CSS selectors to find nested elements.
 
 .. code-block:: text
 
-    <p class='p3' vid>Lorem ipsum</p>
+    <p class="p3" vid="">Lorem ipsum</p>
 
 Iterating Over Child Nodes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -476,7 +497,7 @@ Walk all child nodes of an element.
 .. code-block:: text
 
     p <p class="p3" style="display:none;">Excepteur <i>sint</i> occaecat cupidatat non proident</p>
-    p <p class="p3" vid>Lorem ipsum</p>
+    p <p class="p3" vid="">Lorem ipsum</p>
 
 Node Basics
 -----------
@@ -655,7 +676,7 @@ Add, modify, and remove element attributes.
     {'data': 'secret data'}
     <div data="secret data">
             <p class="p3" style="display:none;">Excepteur <i>sint</i> occaecat cupidatat non proident</p>
-            <p class="p3" vid>Lorem ipsum</p>
+            <p class="p3" vid="">Lorem ipsum</p>
         </div>
 
 Inserting Nodes
@@ -754,6 +775,20 @@ Tree Traversal
 Walk  every node in the DOM tree and extract text content.
 
 .. code-block:: python
+
+    from selectolax.lexbor import LexborHTMLParser
+
+    html = """
+    <body>
+        <div id="text">
+            <p class='p3' style='display:none;'>Excepteur <i>sint</i> occaecat cupidatat non proident</p>
+            <p class='p3' vid>Lorem ipsum</p>
+        </div>
+        <div>
+            <p id='stext'>Lorem ipsum dolor sit amet, ea quo modus meliore platonem.</p>
+        </div>
+    </body>
+    """
 
     parser = LexborHTMLParser(html)
 

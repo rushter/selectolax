@@ -326,13 +326,17 @@ def test_create_node_rejects_invalid_tag_names(tag: str):
 def test_create_node_valid_tag_names_survive_reparsing(tag: str):
     parser = LexborHTMLParser("<div></div>")
     new_node = parser.create_node(tag)
-    parser.css_first("div").insert_child(new_node)
+    div = parser.css_first("div")
+    assert div is not None
+    div.insert_child(new_node)
     html = parser.html
     assert html is not None
 
     reparsed = LexborHTMLParser(html)
     assert reparsed.html == html
-    children = list(reparsed.css_first("div").iter(include_text=True))
+    div = reparsed.css_first("div")
+    assert div is not None
+    children = list(div.iter(include_text=True))
     assert [child.tag for child in children] == [new_node.tag]
     assert children[0].attributes == {}
 

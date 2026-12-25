@@ -3,6 +3,8 @@
 - Fix segfault when inserting into a cloned template content fragment #235
 - Fix `attrs[name] = value` overwriting an attribute that shares its local name, such as
   `xlink:href` when setting `href`.
+- Fix `css()` and `select()` returning a node several times when it matches more than one
+  selector of a list, such as `li, .active`.
   
 # Version 1.0.2
 

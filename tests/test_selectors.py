@@ -256,6 +256,22 @@ def test_css_multiple_matches():
     assert len(LexborHTMLParser(html).css("div")) == 3
 
 
+def test_css_selector_list_returns_each_node_once():
+    html = '<ul><li id="a" class="active">1</li><li id="b">2</li></ul>'
+    tree = LexborHTMLParser(html)
+
+    assert [node.id for node in tree.css("li, .active, #a")] == ["a", "b"]
+    assert [node.id for node in tree.css_first("ul").css("li, .active")] == ["a", "b"]
+    assert len(tree.select("li, .active").matches) == 2
+
+
+def test_css_selector_list_returns_each_template_node_once():
+    tree = LexborHTMLParser('<template><p class="x">1</p></template>')
+    fragment = tree.root.template_fragments()[0]
+
+    assert [node.tag for node in fragment.css("p, .x")] == ["p"]
+
+
 def test_css_matches():
     html = "<div></div><div></div><div></div>"
     assert LexborHTMLParser(html).css_matches("div")

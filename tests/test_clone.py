@@ -247,3 +247,80 @@ def test_clone_handling():
     assert cloned.html is not None
 
     assert html_parser.html is not None
+
+
+def test_parser_clone_keeps_template_contents():
+    parser = LexborHTMLParser("<div><template id='t'><p>a</p></template></div>")
+    cloned = parser.clone()
+    assert cloned.html == parser.html
+    assert [f.html for f in cloned.template_fragments()] == ["<p>a</p>"]
+
+
+def test_parser_clone_keeps_template_contents_in_fragment_mode():
+    parser = LexborHTMLParser(
+        "<div><template><p>a</p></template></div><template><b>b</b></template>",
+        is_fragment=True,
+    )
+    cloned = parser.clone()
+    assert cloned.html == parser.html
+    assert [f.html for f in cloned.template_fragments()] == ["<p>a</p>", "<b>b</b>"]
+
+
+def test_node_clone_keeps_template_contents():
+    parser = LexborHTMLParser(
+        "<div><template><p>a</p></template></div><template><b>b</b></template>"
+    )
+    assert (
+        parser.css_first("div").clone().html
+        == "<div><template><p>a</p></template></div>"
+    )
+    assert parser.css_first("template").clone().html == "<template><p>a</p></template>"
+
+
+def test_node_clone_keeps_nested_template_contents():
+    parser = LexborHTMLParser(
+        "<template id='outer'><div><template><i>n</i></template></div></template>"
+    )
+    cloned = parser.clone()
+    outer = cloned.template_fragments()[0]
+    assert outer.html == "<div><template><i>n</i></template></div>"
+    assert [f.html for f in outer.template_fragments()] == ["<i>n</i>"]
+
+    fragment_clone = parser.template_fragments()[0].clone()
+    assert fragment_clone.inner_html == "<div><template><i>n</i></template></div>"
+
+
+def test_cloned_template_contents_are_independent():
+    parser = LexborHTMLParser("<template><p>a</p></template>")
+    cloned = parser.css_first("template").clone()
+    cloned.template_fragments()[0].css_first("p").decompose()
+    assert cloned.html == "<template></template>"
+    assert parser.css_first("template").html == "<template><p>a</p></template>"
+
+
+def test_copied_template_keeps_its_contents_when_inserted():
+    src = LexborHTMLParser("<template id='s'><p>src</p></template>")
+    dst = LexborHTMLParser("<div></div>")
+    dst.css_first("div").insert_child(src.css_first("template"))
+    assert (
+        dst.body.html
+        == '<body><div><template id="s"><p>src</p></template></div></body>'
+    )
+
+    dst = LexborHTMLParser("<div><span>s</span></div>")
+    dst.css_first("span").replace_with(src.css_first("template"))
+    assert (
+        dst.body.html
+        == '<body><div><template id="s"><p>src</p></template></div></body>'
+    )
+    assert src.css_first("template").html == '<template id="s"><p>src</p></template>'
+
+
+def test_template_moved_from_another_parser_keeps_its_contents():
+    src = LexborHTMLParser("<template id='s'><p>src</p></template>")
+    dst = LexborHTMLParser("<div></div>")
+    dst.css_first("div").insert_child(src.css_first("template"), move=True)
+    assert (
+        dst.body.html
+        == '<body><div><template id="s"><p>src</p></template></div></body>'
+    )

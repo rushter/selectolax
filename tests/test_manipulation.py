@@ -3,6 +3,7 @@ import pytest
 from selectolax.lexbor import (
     LexborHTMLParser,
     SelectolaxError,
+    create_tag,
 )
 from tests.helpers import _top_level_nodes
 
@@ -287,6 +288,53 @@ def test_create_node_empty_tag_name():
         assert False, "Should have raised an exception"
     except SelectolaxError:
         pass
+
+
+@pytest.mark.parametrize(
+    "tag",
+    [
+        "a b",
+        "a\tb",
+        "a\nb",
+        "a\fb",
+        "a\rb",
+        "a/b",
+        "a>b",
+        "a\0b",
+        "a ",
+        " a",
+        "1",
+        "-a",
+        "_a",
+        "é",
+        "/a",
+        "?a",
+    ],
+)
+def test_create_node_rejects_invalid_tag_names(tag: str):
+    parser = LexborHTMLParser("<div></div>")
+    with pytest.raises(SelectolaxError, match="Invalid tag name"):
+        parser.create_node(tag)
+    with pytest.raises(SelectolaxError, match="Invalid tag name"):
+        create_tag(tag)
+
+
+@pytest.mark.parametrize(
+    "tag",
+    ["h1", "x-foo", "a:b", "a.b", "a_b", "x-é", "linearGradient", 'a"b', "a=b", "a<b"],
+)
+def test_create_node_valid_tag_names_survive_reparsing(tag: str):
+    parser = LexborHTMLParser("<div></div>")
+    new_node = parser.create_node(tag)
+    parser.css_first("div").insert_child(new_node)
+    html = parser.html
+    assert html is not None
+
+    reparsed = LexborHTMLParser(html)
+    assert reparsed.html == html
+    children = list(reparsed.css_first("div").iter(include_text=True))
+    assert [child.tag for child in children] == [new_node.tag]
+    assert children[0].attributes == {}
 
 
 def test_unwrap_tags_segfault_prevention():

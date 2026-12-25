@@ -5,6 +5,8 @@
   `xlink:href` when setting `href`.
 - Fix `css()` and `select()` returning a node several times when it matches more than one
   selector of a list, such as `li, .active`.
+- Fix `create_node()` and `create_tag()` accepting names that do not survive serialization, such as
+  `a b`, `a>b` or `1`. They now raise `SelectolaxError`.
   
 # Version 1.0.2
 

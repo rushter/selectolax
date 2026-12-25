@@ -1546,6 +1546,14 @@ cdef class LexborHTMLParser:
         cdef lxb_dom_node_t* dom_node
         if not tag:
             raise SelectolaxError("Tag name cannot be empty")
+        # The HTML tokenizer only starts a tag at an ASCII letter, ends its name at
+        # whitespace, "/" or ">", and replaces NUL with U+FFFD. A name that breaks
+        # these rules would serialize as markup that reparses differently.
+        if not (tag[0].isascii() and tag[0].isalpha()):
+            raise SelectolaxError(f"Invalid tag name {tag!r}")
+        for char in tag:
+            if char in "\t\n\f\r />\0":
+                raise SelectolaxError(f"Invalid tag name {tag!r}")
         pybyte_name = tag.encode('UTF-8')
 
         element = lxb_html_document_create_element(

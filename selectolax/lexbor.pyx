@@ -89,6 +89,7 @@ cdef lxb_dom_node_t* _clone_node_into_document(
 ) except NULL:
     """Deep-copy ``node`` into ``document`` and append it as its child."""
     cdef lxb_dom_node_t* cloned
+    cdef lxb_status_t status
 
     with nogil:
         cloned = lxb_dom_document_import_node(
@@ -97,6 +98,12 @@ cdef lxb_dom_node_t* _clone_node_into_document(
 
     if cloned == NULL:
         raise SelectolaxError("Can't create a new document")
+
+    with nogil:
+        status = selectolax_copy_template_contents(node, cloned)
+
+    if status != LXB_STATUS_OK:
+        raise SelectolaxError("Can't clone the contents of a <template>")
 
     with nogil:
         lxb_dom_node_insert_child(<lxb_dom_node_t * > document, cloned)

@@ -512,6 +512,61 @@ cdef extern from *:
         return lxb_html_interface_clone(document, intrfc);
     }
 
+    /* Lexbor clones a <template> element together with a fresh, empty content
+     * fragment, and lxb_dom_document_import_node() only walks child lists, so
+     * the content of every <template> is lost when a node is cloned. Copy it
+     * over afterwards, including templates nested inside other templates. */
+    static lxb_status_t
+    selectolax_copy_template_contents(const lxb_dom_node_t *src,
+                                      lxb_dom_node_t *dst)
+    {
+        const lxb_dom_node_t *src_child;
+        lxb_dom_node_t *dst_child, *src_content, *dst_content, *cloned;
+        lxb_status_t status;
+
+        src_content = selectolax_template_content((lxb_dom_node_t *) src);
+        if (src_content != NULL) {
+            dst_content = selectolax_template_content(dst);
+            if (dst_content == NULL) {
+                return LXB_STATUS_ERROR;
+            }
+
+            src_child = src_content->first_child;
+            while (src_child != NULL) {
+                cloned = lxb_dom_document_import_node(dst->owner_document,
+                                                      (lxb_dom_node_t *) src_child,
+                                                      true);
+                if (cloned == NULL) {
+                    return LXB_STATUS_ERROR;
+                }
+
+                lxb_dom_node_insert_child(dst_content, cloned);
+
+                status = selectolax_copy_template_contents(src_child, cloned);
+                if (status != LXB_STATUS_OK) {
+                    return status;
+                }
+
+                src_child = src_child->next;
+            }
+        }
+
+        src_child = src->first_child;
+        dst_child = dst->first_child;
+
+        while (src_child != NULL && dst_child != NULL) {
+            status = selectolax_copy_template_contents(src_child, dst_child);
+            if (status != LXB_STATUS_OK) {
+                return status;
+            }
+
+            src_child = src_child->next;
+            dst_child = dst_child->next;
+        }
+
+        return LXB_STATUS_OK;
+    }
+
     static inline void
     selectolax_install_clone_interface(lxb_html_document_t *document)
     {
@@ -521,6 +576,7 @@ cdef extern from *:
     lxb_dom_node_t *selectolax_template_content(lxb_dom_node_t *node) nogil
     lxb_dom_node_t *selectolax_template_content_host(lxb_dom_node_t *content) nogil
     void selectolax_install_clone_interface(lxb_html_document_t *document) nogil
+    lxb_status_t selectolax_copy_template_contents(const lxb_dom_node_t *src, lxb_dom_node_t *dst) nogil
 
 
 cdef extern from "lexbor/dom/interfaces/element.h" nogil:

@@ -78,6 +78,8 @@ cdef lxb_dom_node_t *_node_to_insert(LexborNode target, LexborNode value, bint m
     )
     if new_node == NULL:
         raise SelectolaxError("Can't create a new node")
+    if selectolax_copy_template_contents(value.node, new_node) != LXB_STATUS_OK:
+        raise SelectolaxError("Can't clone the contents of a <template>")
     if move:
         lxb_dom_node_remove(<lxb_dom_node_t *> value.node)
         value.parser._mark_mutated()
@@ -1514,6 +1516,8 @@ cdef class LexborNode:
         node = lxb_dom_node_clone(<lxb_dom_node_t *> self.node, 1)
         if node == NULL:
             raise MemoryError("Can't clone the node")
+        if selectolax_copy_template_contents(self.node, node) != LXB_STATUS_OK:
+            raise MemoryError("Can't clone the contents of a <template>")
         return LexborNode.new(node, self.parser)
 
     @property

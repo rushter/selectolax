@@ -659,3 +659,62 @@ def test_fragment_traverse_survives_nodes_being_removed_during_iteration():
 
     assert seen == ["div", "p", "span", "b"]
     assert tree.html == ""
+
+
+@pytest.mark.parametrize(
+    "operation", ["insert_child", "insert_before", "insert_after", "replace_with"]
+)
+def test_fragment_root_moved_into_a_subtree_is_scoped_to_itself(operation):
+    parser = LexborHTMLParser(
+        "<span><b>A</b></span><div><p>B</p><em>C</em></div>", is_fragment=True
+    )
+    root = parser.root
+    parent = parser.css_first("div")
+    target = parent if operation == "insert_child" else parent.css_first("p")
+    getattr(target, operation)(root, move=True)
+
+    # The former fragment root now belongs to an ordinary subtree. Its saved
+    # handle should no longer include the new parent's other children.
+    moved = parent.css_first("span")
+    assert root.mem_id == moved.mem_id
+    assert root.parent.mem_id == parent.mem_id
+    assert root.text() == "A"
+    assert root.text_lexbor() == "A"
+    assert root.html == "<span><b>A</b></span>"
+    assert root.css("em") == []
+    assert not root.css_matches("em")
+    assert not root.any_css_matches(("em",))
+    assert root.css_first("em") is None
+    assert root.select("em").matches == []
+    assert [node.tag for node in root.iter()] == ["b"]
+    assert [node.tag for node in root.traverse()] == ["span", "b"]
+    assert parser.root.tag == "div"
+    assert parser.root.css_first("em") is not None
+
+
+def test_fragment_root_moved_into_a_subtree_pretty_prints_its_own_node():
+    parser = LexborHTMLParser("<span>A</span><div><p>B</p></div>", is_fragment=True)
+    root = parser.root
+    parser.css_first("p").insert_before(root, move=True)
+    assert root.html_pretty() == parser.css_first("span").html_pretty()
+
+
+def test_fragment_root_regains_fragment_scope_when_moved_back():
+    parser = LexborHTMLParser("<span>A</span><div>B</div>", is_fragment=True)
+    root = parser.root
+    parser.css_first("div").insert_child(root, move=True)
+    parser.root.insert_before(root, move=True)
+
+    assert root.text() == "AB"
+    assert root.html == parser.html == "<span>A</span><div>B</div>"
+    assert [node.tag for node in root.iter()] == ["span", "div"]
+
+
+def test_strip_tags_on_moved_fragment_root_preserves_unrelated_siblings():
+    parser = LexborHTMLParser(
+        "<span><em>A</em></span><div><em>B</em></div>", is_fragment=True
+    )
+    root = parser.root
+    parser.css_first("div").insert_child(root, move=True)
+    root.strip_tags(["em"], recursive=True)
+    assert parser.html == "<div><em>B</em><span></span></div>"

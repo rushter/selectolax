@@ -131,6 +131,13 @@ cdef inline void _replace_children(
     lxb_dom_node_destroy(wrapper)
 
 
+cdef inline bint _is_attached_fragment_root(LexborNode node):
+    # A saved root may have been moved into another element. Only widen its
+    # operations while its parent is still the fragment's internal wrapper.
+    return (node._is_fragment_root and node.node.parent != NULL
+            and node.node.parent == node.parser._fragment_wrapper)
+
+
 @cython.final
 cdef class LexborNode:
     """A class that represents HTML node (element)."""
@@ -240,7 +247,7 @@ cdef class LexborNode:
             raise MemoryError("Can't allocate memory for the output string.")
         if self._is_template_content:
             status = serialize_fragment(<lxb_dom_node_t *> self.node.first_child, lxb_str)
-        elif self._is_fragment_root:
+        elif _is_attached_fragment_root(self):
             status = serialize_fragment(self.node, lxb_str)
             # status = lxb_html_serialize_tree_str(self.node, lxb_str)
         else:
@@ -264,7 +271,7 @@ cdef class LexborNode:
                 status = serialize_fragment_pretty(<lxb_dom_node_t *> self.node.first_child, lxb_str, options, indent)
             else:
                 status = serialize_fragment(<lxb_dom_node_t *> self.node.first_child, lxb_str)
-        elif self._is_fragment_root:
+        elif _is_attached_fragment_root(self):
             if pretty:
                 status = serialize_fragment_pretty(self.node, lxb_str, options, indent)
             else:
@@ -510,10 +517,9 @@ cdef class LexborNode:
         off the parent pointer here because walks have to go through it.
 
         Returns ``self`` when this node is not a fragment root, and also when a
-        fragment root has been detached from its wrapper, which is what
-        ``unwrap()``, ``decompose()`` and ``replace_with()`` do to it. The
-        detached node then stands in for the whole fragment, so its own subtree
-        is walked -- the same treatment every other detached node already gets.
+        fragment root is no longer a child of its wrapper, either because it
+        was detached or because it was moved into another element. Its own
+        subtree is walked, as for any ordinary node.
 
         Returns
         -------
@@ -523,7 +529,7 @@ cdef class LexborNode:
             segfaults.
         """
         cdef LexborNode node
-        if self._is_fragment_root and self.node.parent != NULL:
+        if _is_attached_fragment_root(self):
             node = LexborNode.new(<lxb_dom_node_t *> self.node.parent, self.parser)
             return node
         return self

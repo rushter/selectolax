@@ -268,3 +268,25 @@ def test_undeclared_input_keeps_its_bytes():
 
     assert parser.raw_html == raw
     assert parser.html == "<html><head></head><body><p>caf�</p></body></html>"
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["iso-8859-1", "latin1", "us-ascii", "ascii", "iso8859-1", "cp819"],
+)
+def test_windows_1252_labels_are_decoded_as_windows_1252(label):
+    # The Encoding Standard maps all of these labels to the windows-1252
+    # encoding, so the smart quotes and the euro sign that real pages put in
+    # the 0x80-0x9F range must not come out as control characters (iso-8859-1)
+    # or as replacement characters (us-ascii).
+    raw = f'<meta charset="{label}"><p>“hi” €</p>'.encode("windows-1252")
+
+    assert LexborHTMLParser(raw, encoding=True).css_first("p").text() == "“hi” €"
+
+
+def test_gb2312_label_is_decoded_as_gbk():
+    # The Encoding Standard maps the gb2312 label to the GBK encoding, whose
+    # repertoire is larger: characters only GBK can encode must survive.
+    raw = '<meta charset="gb2312"><p>镕</p>'.encode("gbk")
+
+    assert LexborHTMLParser(raw, encoding=True).css_first("p").text() == "镕"

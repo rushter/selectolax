@@ -25,12 +25,43 @@ _BOMS_BY_CODEC = {
 }
 
 # Labels the HTML Standard resolves to an encoding Python's codec registry does
-# not know under that name. `replacement` maps to `ascii` deliberately: with
-# `errors='replace'` that turns every non-ASCII byte into U+FFFD and leaves the
-# rest alone, which is what the standard's "replacement" encoding prescribes.
+# not know under that name, or knows as a different encoding. `replacement`
+# maps to `ascii` deliberately: with `errors='replace'` that turns every
+# non-ASCII byte into U+FFFD and leaves the rest alone, which is what the
+# standard's "replacement" encoding prescribes.
+#
+# The Encoding Standard maps every label in the first group to windows-1252,
+# not to the iso-8859-1 or ascii codec Python resolves them to: real pages
+# declaring iso-8859-1 put smart quotes and the euro sign in the 0x80-0x9F
+# range, which iso-8859-1 would read as control characters. The gb2312 labels
+# likewise name the GBK encoding, whose repertoire is larger than Python's
+# gb2312 codec.
 _CODEC_ALIASES = {
+    'ansi_x3.4-1968': 'windows-1252',
+    'ascii': 'windows-1252',
+    'chinese': 'gbk',
+    'cp819': 'windows-1252',
+    'csgb2312': 'gbk',
+    'csisolatin1': 'windows-1252',
+    'csiso58gb231280': 'gbk',
+    'gb2312': 'gbk',
+    'gb_2312': 'gbk',
+    'gb_2312-80': 'gbk',
+    'ibm819': 'windows-1252',
+    'iso-8859-1': 'windows-1252',
     'iso-8859-8-i': 'iso-8859-8',
+    'iso-ir-100': 'windows-1252',
+    'iso-ir-58': 'gbk',
+    'iso8859-1': 'windows-1252',
+    'iso88591': 'windows-1252',
+    'iso_8859-1': 'windows-1252',
+    'iso_8859-1:1987': 'windows-1252',
+    'l1': 'windows-1252',
+    'latin1': 'windows-1252',
     'replacement': 'ascii',
+    'us-ascii': 'windows-1252',
+    'x-cp1252': 'windows-1252',
+    'x-gbk': 'gbk',
     'x-mac-cyrillic': 'mac_cyrillic',
 }
 

@@ -1386,11 +1386,14 @@ cdef class LexborHTMLParser:
         -------
         None
         """
-        # faster to check if the document is empty which should determine if we have a root
         cdef LexborNode node
         if self.document != NULL:
             node = self.root
             if node is not None:
+                if self._is_fragment:
+                    # The first top-level node may itself be unwrapped. Keep
+                    # the search rooted at the fragment's stable wrapper.
+                    node = self._fragment_content_node()
                 node.unwrap_tags(tags, delete_empty=delete_empty)
 
     @property

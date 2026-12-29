@@ -534,6 +534,21 @@ def test_fragment_unwrap_tags():
     assert parser.html == "<div>Hello world</div>"
 
 
+@pytest.mark.parametrize(
+    "html,tags,delete_empty,expected",
+    [
+        ("<div><i>Hello</i></div> <b>world</b>", ["div", "i", "b"], False, "Hello world"),
+        ("<div></div><b>world</b>", ["div", "b"], True, "world"),
+    ],
+)
+def test_fragment_parser_unwrap_tags_after_first_root_removed(
+    html, tags, delete_empty, expected
+):
+    parser = LexborHTMLParser(html, is_fragment=True)
+    parser.unwrap_tags(tags, delete_empty=delete_empty)
+    assert parser.html == expected
+
+
 def test_fragment_create_node_basic():
     parser = LexborHTMLParser("<div></div>", is_fragment=True)
     assert parser.root is not None

@@ -1,5 +1,8 @@
 # selectolax Changelog
 
+- Keep attribute names case-sensitive on SVG and MathML elements so setting or deleting
+  `viewbox` does not change `viewBox`.
+
 - Fix operations on a saved fragment root widening to its new parent after it is moved
   inside another element, which could also remove unrelated siblings via `strip_tags()`.
 

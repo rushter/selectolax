@@ -387,6 +387,28 @@ def test_attrs_setitem_keeps_the_case_rules_of_the_element():
     assert svg.html == '<svg viewBox="0 0 2 2" preserveAspectRatio="none"></svg>'
 
 
+@pytest.mark.parametrize(
+    "html, tag, name",
+    [
+        ('<svg viewBox="0 0 1 1"></svg>', "svg", "viewBox"),
+        ('<math definitionURL="a"></math>', "math", "definitionURL"),
+    ],
+)
+def test_attrs_foreign_names_are_case_sensitive(html, tag, name):
+    node = LexborHTMLParser(html).css_first(tag)
+    original = node.attributes[name]
+    lower = name.lower()
+    assert lower not in node.attrs
+    assert node.attrs.get(lower) is None
+
+    node.attrs[lower] = "other"
+    assert node.attrs[name] == original
+    assert node.attrs[lower] == "other"
+
+    del node.attrs[lower]
+    assert node.attributes == {name: original}
+
+
 def test_attrs_prefixed_name_is_not_reachable_by_its_local_name():
     # Only `xlink:href` is set, so there is no `href` attribute to find. As with
     # Element.getAttribute() in the DOM standard, a lookup matches the qualified

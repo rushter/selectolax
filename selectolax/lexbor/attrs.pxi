@@ -1,4 +1,5 @@
 cimport cython
+from libc.string cimport memcmp
 
 
 cdef inline bint _ascii_ieq(const lxb_char_t *left, const lxb_char_t *right, size_t length) noexcept nogil:
@@ -46,9 +47,8 @@ cdef inline lxb_dom_attr_t* _attr_by_qualified_name(
     reports the wrong value. Comparing the qualified name outright is what makes
     a lookup address exactly the attribute that iteration reports.
 
-    The comparison is ASCII case-insensitive because HTML matches attribute
-    names that way, and ``lxb_dom_attr_qualified_name()`` already lowercases
-    every unprefixed name.
+    HTML elements match attribute names without regard to ASCII case.
+    SVG and MathML elements preserve the case of their qualified names.
 
     Parameters
     ----------
@@ -71,8 +71,12 @@ cdef inline lxb_dom_attr_t* _attr_by_qualified_name(
 
     while attr != NULL:
         qualified = lxb_dom_attr_qualified_name(attr, &str_len)
-        if qualified != NULL and str_len == name_len and _ascii_ieq(name, qualified, name_len):
-            return attr
+        if qualified != NULL and str_len == name_len:
+            if node.ns == LXB_NS_HTML:
+                if _ascii_ieq(name, qualified, name_len):
+                    return attr
+            elif memcmp(name, qualified, name_len) == 0:
+                return attr
         attr = attr.next
     return NULL
 

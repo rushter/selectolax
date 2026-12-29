@@ -1015,3 +1015,21 @@ def test_decompose_root_node():
     html_parser = LexborHTMLParser("<div><p>test</p></div>")
     with pytest.raises(SelectolaxError):
         html_parser.root.decompose()
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda tree: tree.strip_tags(["p", 123]),
+        lambda tree: tree.css_first("div").strip_tags(["p", 123]),
+        lambda tree: tree.unwrap_tags(["p", 123]),
+        lambda tree: tree.css_first("div").unwrap_tags(["p", 123]),
+    ],
+)
+def test_tag_list_is_validated_before_mutating(call):
+    """A non-string tag must not leave earlier tags already removed."""
+    tree = LexborHTMLParser("<div><p>1</p><span>2</span></div>")
+    before = tree.html
+    with pytest.raises(TypeError):
+        call(tree)
+    assert tree.html == before

@@ -14,6 +14,22 @@ _COMMENT_OPEN = "<!--"
 _COMMENT_CLOSE = "-->"
 
 
+cdef inline void _validate_tags(list tags):
+    """Reject a tag list holding a non-string before anything is mutated.
+
+    strip_tags()/unwrap_tags() apply the list one tag at a time, so a bad
+    entry late in the list used to raise after the earlier tags had
+    already been removed or unwrapped -- and, on the parser, as an
+    AttributeError from calling .encode() on it.
+    """
+    for tag in tags:
+        if not isinstance(tag, str):
+            raise TypeError(
+                "Argument 'tags' must contain only str, got %s"
+                % type(tag).__name__
+            )
+
+
 def create_tag(tag: str):
     """
     Given an HTML tag name, e.g. `"div"`, create a single empty node for that tag,

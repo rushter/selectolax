@@ -179,6 +179,9 @@ cdef class LexborAttributes:
         cdef lxb_dom_attr_t *attr = self._first_attr()
         cdef size_t str_len = 0
         cdef const lxb_char_t *key
+        # Collected up front, because deleting an attribute frees it, and the
+        # caller may do that while iterating.
+        cdef list names = []
 
         while attr != NULL:
             # The qualified name, not the local name: __getitem__/__contains__/
@@ -188,11 +191,12 @@ cdef class LexborAttributes:
             # ["href", "href"], and `del attrs["href"]` raised KeyError.
             key = lxb_dom_attr_qualified_name(attr, &str_len)
             if key is not NULL:
-                yield _decode_utf8(key, str_len)
+                names.append(_decode_utf8(key, str_len))
             attr = attr.next
+        return iter(names)
 
     def _iter_pairs(self):
-        """Yield ``(name, value)`` for every attribute in a single pass.
+        """Return an iterator over the ``(name, value)`` pairs of all attributes.
 
         Values are read off the attribute node the name came from rather than
         through ``__getitem__``, whose lookup is a linear scan and made this
@@ -203,16 +207,19 @@ cdef class LexborAttributes:
         cdef size_t value_len = 0
         cdef const lxb_char_t *key
         cdef const lxb_char_t *value
+        # Collected up front, as in __iter__().
+        cdef list pairs = []
 
         while attr != NULL:
             key = lxb_dom_attr_qualified_name(attr, &str_len)
             if key != NULL:
                 value = lxb_dom_attr_value_noi(attr, &value_len)
-                yield (
+                pairs.append((
                     _decode_utf8(key, str_len),
                     _decode_utf8(value, value_len) if value != NULL else None,
-                )
+                ))
             attr = attr.next
+        return iter(pairs)
 
     def __setitem__(self, str key, object value):
         if not key:

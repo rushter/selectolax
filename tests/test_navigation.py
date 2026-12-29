@@ -371,6 +371,106 @@ def test_traverse():
     assert actual == expected
 
 
+@pytest.mark.parametrize(
+    "operation, expected_tags, expected_html",
+    [
+        ("decompose", "div p b b i", "<div><p>a</p><i>c</i></div>"),
+        (
+            "unwrap",
+            "div p b u b u i",
+            "<div><p>a<u>x</u></p><u>y</u><i>c</i></div>",
+        ),
+        ("replace_with", "div p b b i", "<div><p>a-</p>-<i>c</i></div>"),
+    ],
+)
+@pytest.mark.parametrize("is_fragment", [False, True])
+def test_traverse_survives_removing_the_current_node(
+    operation, expected_tags, expected_html, is_fragment
+):
+    """Regression test: removing a nested node crashed the interpreter."""
+    html = "<div><p>a<b><u>x</u></b></p><b><u>y</u></b><i>c</i></div>"
+    parser = LexborHTMLParser(html, is_fragment=is_fragment)
+    div = parser.css_first("div")
+
+    seen = []
+    for node in div.traverse():
+        seen.append(node.tag)
+        if node.tag == "b":
+            args = ("-",) if operation == "replace_with" else ()
+            getattr(node, operation)(*args)
+
+    assert seen == expected_tags.split()
+    assert div.html == expected_html
+
+
+def test_traverse_visits_the_children_of_unwrapped_top_level_nodes():
+    parser = LexborHTMLParser("<b><u>x</u></b><i>y</i>", is_fragment=True)
+
+    seen = []
+    for node in parser.root.traverse():
+        seen.append(node.tag)
+        if node.tag == "b":
+            node.unwrap()
+
+    assert seen == ["b", "u", "i"]
+
+
+@pytest.mark.parametrize("recursive", [True, False])
+@pytest.mark.parametrize("is_fragment", [False, True])
+def test_traverse_ends_when_an_ancestor_is_removed(recursive, is_fragment):
+    html = "<div><p><b><u>x</u></b><s>y</s></p></div><i>z</i>"
+    parser = LexborHTMLParser(html, is_fragment=is_fragment)
+    start = parser.root if is_fragment else parser.body
+
+    seen = []
+    for node in start.traverse():
+        seen.append(node.tag)
+        if node.tag == "b":
+            node.parent.decompose(recursive=recursive)
+
+    assert seen == (["div", "p", "b"] if is_fragment else ["body", "div", "p", "b"])
+
+
+@pytest.mark.parametrize("unwrap_at, expected", [("div", "div"), ("b", "div p b")])
+def test_traverse_ends_when_the_starting_node_is_unwrapped(unwrap_at, expected):
+    parser = LexborHTMLParser("<main><div><p><b>x</b></p></div><i>y</i></main>")
+    div = parser.css_first("div")
+
+    seen = []
+    for node in div.traverse():
+        seen.append(node.tag)
+        if node.tag == unwrap_at:
+            div.unwrap()
+
+    assert seen == expected.split()
+
+
+def test_traverse_goes_on_when_the_current_node_is_moved_out():
+    parser = LexborHTMLParser("<div><b><u>x</u></b><i>y</i></div><p></p>")
+    target = parser.css_first("p")
+
+    seen = []
+    for node in parser.css_first("div").traverse():
+        seen.append(node.tag)
+        if node.tag == "b":
+            target.insert_child(node, move=True)
+
+    assert seen == ["div", "b", "i"]
+    assert target.html == "<p><b><u>x</u></b></p>"
+
+
+def test_traverse_yields_a_top_level_node_once_when_its_child_is_moved_out():
+    parser = LexborHTMLParser("<b><u>x</u></b><i>y</i>", is_fragment=True)
+
+    seen = []
+    for node in parser.root.traverse():
+        seen.append(node.tag)
+        if node.tag == "b":
+            node.insert_before(node.first_child, move=True)
+
+    assert seen == ["b", "i"]
+
+
 def test_traverse_with_text():
     html = (
         '<div id="parent"><div id="prev"></div><div id="test_node"><h1 id="child">Title</h1>'

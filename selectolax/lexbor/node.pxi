@@ -62,6 +62,13 @@ cdef inline bint _is_inclusive_ancestor(lxb_dom_node_t *candidate, lxb_dom_node_
     return False
 
 
+cdef inline bint _is_within(lxb_dom_node_t *node, lxb_dom_node_t *top) noexcept:
+    """Whether following ``parent`` from ``node`` leads to ``top``."""
+    while node != NULL and node != top:
+        node = node.parent
+    return node != NULL
+
+
 cdef lxb_dom_node_t *_node_to_insert(LexborNode target, LexborNode value, bint move) except *:
     cdef lxb_dom_node_t *new_node
 
@@ -984,55 +991,66 @@ cdef class LexborNode:
         -----
         Covers the whole fragment when called on the root of an HTML fragment,
         like ``iter()`` and ``text()`` do.
+
+        The current node can be removed, replaced or unwrapped during the walk.
+        The walk ends when one of its ancestors is taken out of the walked tree,
+        or when the starting node itself is unwrapped.
         """
         cdef LexborNode start_node = self._get_node()
-        cdef lxb_dom_node_t * root
+        cdef lxb_dom_node_t * top
         cdef lxb_dom_node_t * node
-        cdef lxb_dom_node_t * next_top_level
+        cdef lxb_dom_node_t * parent
+        cdef lxb_dom_node_t * first_child
+        cdef lxb_dom_node_t * following
+        cdef unsigned long mutation_count
         cdef LexborNode lxb_node
 
         # A fragment root is searched through its wrapper, and template content through
-        # the fragment holding it, so in both cases the top-level nodes are walked
-        # one after another rather than as a single subtree.
+        # the fragment holding it. Neither is part of the result, so in both cases the
+        # walk starts at the first top-level node.
         cdef bint per_top_level = self._is_template_content \
             or (self._is_fragment_root and start_node is not self)
 
-        if per_top_level:
-            root = start_node.node.first_child
-            if root == NULL:
-                return
-        else:
-            root = start_node.node
+        top = start_node.node
+        node = top.first_child if per_top_level else top
+        if node == NULL:
+            return
 
-        node = root
         while True:
-            if node == root:
-                # Read before yielding, so unlinking this node does not end the walk.
-                next_top_level = node.next
+            # Read before yielding, so unlinking this node does not end the walk.
+            parent = node.parent
+            first_child = node.first_child
+            following = node.next
+            mutation_count = self.parser._mutation_count
 
             if include_text or node.type != LXB_DOM_NODE_TYPE_TEXT:
                 if not skip_empty or not is_empty_text_node(node):
                     lxb_node = LexborNode.new(<lxb_dom_node_t *> node, self.parser)
                     yield lxb_node
 
-            if node.first_child != NULL:
+            if self.parser._mutation_count != mutation_count and not _is_within(node, top):
+                # The node left the walked tree. Go on from its old place, unless
+                # that place is gone too.
+                if not _is_within(parent, top):
+                    return
+                # unwrap() leaves the children where the node was.
+                if first_child != NULL and first_child.parent == parent:
+                    node = first_child
+                    continue
+                if following != NULL and following.parent == parent:
+                    node = following
+                    continue
+                node = parent
+            elif node.first_child != NULL:
                 node = node.first_child
                 continue
 
-            while node != root and node.next == NULL:
+            while node != top and node.next == NULL:
                 node = node.parent
 
-            if node != root:
-                node = node.next
-                continue
-
-            if not per_top_level:
-                break
-
-            root = next_top_level
-            if root == NULL:
-                break
-            node = root
+            if node == top:
+                return
+            node = node.next
 
     def replace_with(self, str_or_LexborNode value, bint move=False):
         """Replace current Node with specified value.

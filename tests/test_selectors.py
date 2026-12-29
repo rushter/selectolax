@@ -4,6 +4,7 @@ from selectolax.lexbor import (
     LexborHTMLParser,
     SelectolaxError,
 )
+from tests.helpers import requires_lexbor_gt
 
 _LENGTH_FILTER_STATES_HTML = (
     "<div>"
@@ -365,3 +366,25 @@ def test_css_matches_returns_bool():
     res = LexborHTMLParser("<div>test</div>").css_matches("div")
     assert isinstance(res, bool)
     assert res is True
+
+
+@requires_lexbor_gt(3, 0)
+@pytest.mark.parametrize(
+    ("selector", "expected"),
+    [
+        (":is(ul) li", ["1", "2", "3"]),
+        (":where(ul) li", ["1", "2", "3"]),
+        (":is(h1) ~ p", ["5", "6"]),
+        (":not(b) em", ["4"]),
+        (":has(b) em", ["4"]),
+    ],
+)
+def test_combinator_after_leading_pseudo_class(selector, expected):
+    """A compound selector that starts with a pseudo-class must be tried against
+    every ancestor or preceding sibling, not only the closest one."""
+    html = """
+    <ul><li id="1">a<ol><li id="2">b</li></ol></li><li id="3">c</li></ul>
+    <h1>d</h1><p id="5"><b><em id="4">e</em></b></p><p id="6">f</p>
+    """
+    parser = LexborHTMLParser(html)
+    assert [node.id for node in parser.css(selector)] == expected

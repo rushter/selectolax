@@ -5,6 +5,9 @@
 
 - Fix loops over `attrs` ending early when the loop deletes an attribute.
 - Fix segfault when inserting into a cloned template content fragment #235
+- Update Lexbor. Fix `css()` and `select()` missing nodes when a pseudo-class such as `:is()`, `:where()`,
+  `:not()` or `:has()` starts a selector and is followed by a descendant or `~` combinator, as in
+  `:is(ul) li`.
 - Fix `attrs[name] = value` overwriting an attribute that shares its local name, such as
   `xlink:href` when setting `href`.
 - Fix `css()` and `select()` returning a node several times when it matches more than one

@@ -1077,6 +1077,7 @@ cdef class LexborHTMLParser:
         cdef lxb_dom_element_t* element
         cdef lxb_status_t status
 
+        _validate_tags(tags)
         for tag in tags:
             pybyte_name = tag.encode('UTF-8')
 

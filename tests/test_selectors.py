@@ -4,6 +4,7 @@ from selectolax.lexbor import (
     LexborHTMLParser,
     SelectolaxError,
 )
+from tests.helpers import requires_lexbor_gt
 
 _LENGTH_FILTER_STATES_HTML = (
     "<div>"
@@ -367,6 +368,7 @@ def test_css_matches_returns_bool():
     assert res is True
 
 
+@requires_lexbor_gt(3, 0)
 @pytest.mark.parametrize(
     ("selector", "expected"),
     [

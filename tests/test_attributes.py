@@ -443,6 +443,20 @@ def test_attributes_is_not_publicly_constructible():
     assert list(node.attrs) == ["id", "class"]
 
 
+@pytest.mark.parametrize("method", ["__iter__", "keys", "items"])
+def test_attributes_can_be_deleted_while_iterating(method):
+    """Regression test: the loop ended after the first deleted attribute."""
+    html = '<a href="/" onclick="x()" onfocus="y()" id="z" onblur="z()"></a>'
+    node = LexborHTMLParser(html).css_first("a")
+
+    for item in getattr(node.attrs, method)():
+        name = item[0] if method == "items" else item
+        if name.startswith("on"):
+            del node.attrs[name]
+
+    assert node.html == '<a href="/" id="z"></a>'
+
+
 def test_empty_attribute_lexbor():
     div = create_tag("div")
     div.attrs["hidden"] = None

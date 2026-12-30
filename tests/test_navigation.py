@@ -471,6 +471,71 @@ def test_traverse_yields_a_top_level_node_once_when_its_child_is_moved_out():
     assert seen == ["b", "i"]
 
 
+@pytest.mark.parametrize("is_fragment", [False, True])
+def test_traverse_goes_on_when_the_next_sibling_is_removed_too(is_fragment):
+    parser = LexborHTMLParser("<div><b></b><b></b><i></i></div><p></p>", is_fragment=is_fragment)
+    div = parser.css_first("div")
+    seen = []
+    for node in div.traverse():
+        seen.append(node.tag)
+        if node.tag == "b":
+            div.strip_tags(["b"])
+    assert seen == ["div", "b", "i"]
+
+
+def test_traverse_goes_on_after_the_previous_sibling_when_two_nodes_are_removed():
+    parser = LexborHTMLParser("<div><a></a><b></b><b></b><i></i></div>")
+    div = parser.css_first("div")
+    seen = []
+    for node in div.traverse():
+        seen.append(node.tag)
+        if node.tag == "b":
+            div.strip_tags(["b"])
+    assert seen == ["div", "a", "b", "i"]
+
+
+@pytest.mark.parametrize("child", ["first_child", "last_child"])
+def test_traverse_does_not_visit_a_child_that_replaces_its_parent(child):
+    parser = LexborHTMLParser("<div><b><u></u><s></s></b><i></i></div>")
+    seen = []
+    for node in parser.css_first("div").traverse():
+        seen.append(node.tag)
+        if node.tag == "b":
+            node.replace_with(getattr(node, child), move=True)
+    assert seen == ["div", "b", "i"]
+
+
+def _top_level_nodes(is_template):
+    html = "<a></a><b></b><i></i>"
+    if is_template:
+        parser = LexborHTMLParser(f"<template>{html}</template>")
+        return parser.root.template_fragments()[0]
+    parser = LexborHTMLParser(html, is_fragment=True)
+    return parser.root
+
+
+@pytest.mark.parametrize("is_template", [False, True])
+def test_traverse_does_not_visit_copies_added_after_top_level_nodes(is_template):
+    root = _top_level_nodes(is_template)
+    seen = []
+    for node in root.traverse():
+        seen.append(node.tag)
+        assert len(seen) <= 3
+        node.insert_after(node)
+    assert seen == ["a", "b", "i"]
+
+
+@pytest.mark.parametrize("is_template", [False, True])
+def test_traverse_goes_on_when_a_top_level_node_is_moved_back(is_template):
+    root = _top_level_nodes(is_template)
+    seen = []
+    for node in root.traverse():
+        seen.append(node.tag)
+        if node.tag == "b":
+            node.prev.insert_before(node, move=True)
+    assert seen == ["a", "b", "i"]
+
+
 def test_traverse_with_text():
     html = (
         '<div id="parent"><div id="prev"></div><div id="test_node"><h1 id="child">Title</h1>'

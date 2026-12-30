@@ -1336,7 +1336,7 @@ cdef class LexborHTMLParser:
             cloned_node = NULL
 
             if self._is_fragment:
-                if self._fragment_root_node() != NULL:
+                if self._fragment_wrapper != NULL:
                     cloned_node = _clone_node_into_document(
                         cloned_document, self._fragment_wrapper
                     )

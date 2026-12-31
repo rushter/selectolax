@@ -388,3 +388,17 @@ def test_combinator_after_leading_pseudo_class(selector, expected):
     """
     parser = LexborHTMLParser(html)
     assert [node.id for node in parser.css(selector)] == expected
+
+
+
+def test_attribute_length_filter_uses_exact_attribute_keys():
+    tree = LexborHTMLParser(
+        "<div><a href='/é' title='long ignored value'>link</a>"
+        "<a href='/long' title='x'>long link</a></div>"
+        "<svg><use href='/x' xlink:href='/long-path'></use></svg>"
+    )
+    matches = tree.select("a").attribute_longer_than("href", 2).matches
+    assert [node.text() for node in matches] == ["long link"]
+    assert not tree.select("a").any_attribute_longer_than("HREF", 0)
+    assert not tree.select("use").any_attribute_longer_than("href", 2)
+    assert tree.select("use").any_attribute_longer_than("xlink:href", 2)

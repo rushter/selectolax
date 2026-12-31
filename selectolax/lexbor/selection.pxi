@@ -202,17 +202,35 @@ cdef class LexborCSSSelector:
 cdef inline bint _attribute_longer_than(
     LexborNode node, str attribute, int length, str start
 ):
-    # Absent and valueless attributes read back as None; an empty value reads
-    # back as "" and has the length 0, as string-length in XPath.
-    cdef object attr = node.attributes.get(attribute)
+    cdef lxb_dom_attr_t *attr
+    cdef const lxb_char_t *name
+    cdef const lxb_char_t *value = NULL
+    cdef size_t name_len = 0
+    cdef size_t value_len = 0
+    cdef str text
 
-    if attr is None:
+    if not _is_node_type(node.node, LXB_DOM_NODE_TYPE_ELEMENT):
         return False
 
-    if start and start in attr:
-        attr = attr[attr.find(start) + len(start):]
+    # Match the exact decoded keys of node.attributes, without constructing
+    # that dictionary or decoding values unrelated to this lookup.
+    attr = lxb_dom_element_first_attribute_noi(<lxb_dom_element_t *> node.node)
+    while attr != NULL:
+        name = lxb_dom_attr_qualified_name(attr, &name_len)
+        if _decode_utf8(name, name_len) == attribute:
+            value = lxb_dom_attr_value_noi(attr, &value_len)
+        attr = attr.next
 
-    return len(attr) > length
+    # Absent and valueless attributes read back as None; an empty value reads
+    # back as "" and has the length 0, as string-length in XPath.
+    if value == NULL:
+        return False
+
+    text = _decode_utf8(value, value_len)
+    if start and start in text:
+        text = text[text.find(start) + len(start):]
+
+    return len(text) > length
 
 
 cdef class LexborSelector:

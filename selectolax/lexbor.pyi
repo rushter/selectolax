@@ -541,8 +541,10 @@ class LexborNode:
 
         The current node can be removed, replaced or unwrapped during the walk.
         A replacement is not visited, unless it was the only child of the node. The
-        walk ends when an ancestor of the current node is taken out of the walked
-        tree, or when the starting node itself is unwrapped.
+        walk ends when the current node is taken out of the walked tree together with
+        an ancestor, or when the starting node itself is unwrapped. When both
+        neighbours of the current node are removed in the same step as the node, the
+        walk goes on after its parent.
         """
 
     def replace_with(self, value: bytes | str | LexborNode, move: bool = False) -> None:

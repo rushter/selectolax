@@ -994,8 +994,10 @@ cdef class LexborNode:
 
         The current node can be removed, replaced or unwrapped during the walk.
         A replacement is not visited, unless it was the only child of the node. The
-        walk ends when an ancestor of the current node is taken out of the walked
-        tree, or when the starting node itself is unwrapped.
+        walk ends when the current node is taken out of the walked tree together with
+        an ancestor, or when the starting node itself is unwrapped. When both
+        neighbours of the current node are removed in the same step as the node, the
+        walk goes on after its parent.
         """
         cdef LexborNode start_node = self._get_node()
         cdef lxb_dom_node_t * top
@@ -1004,6 +1006,7 @@ cdef class LexborNode:
         cdef lxb_dom_node_t * first_child
         cdef lxb_dom_node_t * preceding
         cdef lxb_dom_node_t * following
+        cdef lxb_dom_node_t * top_level = NULL
         cdef lxb_dom_node_t * next_top_level = NULL
         cdef unsigned long tree_version
         cdef LexborNode lxb_node
@@ -1026,6 +1029,7 @@ cdef class LexborNode:
             preceding = node.prev
             following = node.next
             if per_top_level and parent == top:
+                top_level = node
                 next_top_level = following
             # Attribute edits do not move nodes.
             tree_version = self.parser._mutation_count - self.parser._attr_mutation_count
@@ -1065,8 +1069,8 @@ cdef class LexborNode:
                 node = node.first_child
                 continue
 
-            while node != top:
-                if per_top_level and node.parent == top:
+            while node != NULL and node != top:
+                if per_top_level and node == top_level and node.parent == top:
                     # Nodes added after a top-level node are not visited.
                     if next_top_level == NULL or next_top_level.parent == top:
                         node = next_top_level

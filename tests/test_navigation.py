@@ -518,8 +518,7 @@ def test_traverse_does_not_visit_a_child_that_replaces_its_parent(child):
     assert seen == ["div", "b", "i"]
 
 
-def _top_level_nodes(is_template):
-    html = "<a></a><b></b><i></i>"
+def _top_level_nodes(is_template, html="<a></a><b></b><i></i>"):
     if is_template:
         parser = LexborHTMLParser(f"<template>{html}</template>")
         return parser.root.template_fragments()[0]
@@ -547,6 +546,23 @@ def test_traverse_goes_on_when_a_top_level_node_is_moved_back(is_template):
         if node.tag == "b":
             node.prev.insert_before(node, move=True)
     assert seen == ["a", "b", "i"]
+
+
+@pytest.mark.parametrize("is_template", [False, True])
+@pytest.mark.parametrize("moved", ["b", "i"])
+def test_traverse_yields_nodes_once_when_a_top_level_node_is_moved_under_an_earlier_one(
+    is_template, moved
+):
+    root = _top_level_nodes(is_template, "<a><p></p></a><b><u></u></b><i></i>")
+    seen = []
+    for node in root.traverse():
+        seen.append(node.tag)
+        assert len(seen) <= 5
+        if node.tag == "p":
+            target = node
+        elif node.tag == moved:
+            target.insert_before(node, move=True)
+    assert seen == ["a", "p", "b", "u", "i"]
 
 
 def test_traverse_with_text():

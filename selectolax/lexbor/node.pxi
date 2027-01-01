@@ -1031,8 +1031,8 @@ cdef class LexborNode:
             if per_top_level and parent == top:
                 top_level = node
                 next_top_level = following
-            # Attribute edits do not move nodes.
-            tree_version = self.parser._mutation_count - self.parser._attr_mutation_count
+            # Attribute edits and plain insertions leave all nodes where they are.
+            tree_version = self.parser._mutation_count - self.parser._harmless_mutation_count
 
             if include_text or node.type != LXB_DOM_NODE_TYPE_TEXT:
                 if not skip_empty or not is_empty_text_node(node):
@@ -1040,7 +1040,7 @@ cdef class LexborNode:
                     yield lxb_node
 
             if (
-                self.parser._mutation_count - self.parser._attr_mutation_count != tree_version
+                self.parser._mutation_count - self.parser._harmless_mutation_count != tree_version
                 and not _is_within(node, top)
             ):
                 # The node left the walked tree. Go on from its old place, unless
@@ -1070,12 +1070,16 @@ cdef class LexborNode:
                 continue
 
             while node != NULL and node != top:
-                if per_top_level and node == top_level and node.parent == top:
-                    # Nodes added after a top-level node are not visited.
+                if per_top_level and node == top_level:
+                    # Go on with the node that followed it before the yield. Nodes
+                    # added after it are not visited, and if it was moved, the
+                    # nodes at its new place may have been visited already.
                     if next_top_level == NULL or next_top_level.parent == top:
                         node = next_top_level
-                    else:
+                    elif node.parent == top:
                         node = node.next
+                    else:
+                        return
                     break
                 if node.next != NULL:
                     node = node.next
@@ -1187,6 +1191,8 @@ cdef class LexborNode:
             raise SelectolaxError("Expected a string or LexborNode instance, but %s found" % type(value).__name__)
 
         self.parser._mark_mutated()
+        if not move:
+            self.parser._harmless_mutation_count += 1
 
     def insert_after(self, str_or_LexborNode value, bint move=False):
         """
@@ -1235,6 +1241,8 @@ cdef class LexborNode:
             raise SelectolaxError("Expected a string or LexborNode instance, but %s found" % type(value).__name__)
 
         self.parser._mark_mutated()
+        if not move:
+            self.parser._harmless_mutation_count += 1
 
     def insert_child(self, str_or_LexborNode value, bint move=False):
         """
@@ -1283,6 +1291,8 @@ cdef class LexborNode:
             raise SelectolaxError("Expected a string or LexborNode instance, but %s found" % type(value).__name__)
 
         self.parser._mark_mutated()
+        if not move:
+            self.parser._harmless_mutation_count += 1
 
     @property
     def raw_value(self):

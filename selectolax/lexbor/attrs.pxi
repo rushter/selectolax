@@ -272,7 +272,7 @@ cdef class LexborAttributes:
             raise TypeError("Expected str or unicode, got %s" % type(value).__name__)
 
         self.parser._mark_mutated()
-        self.parser._attr_mutation_count += 1
+        self.parser._harmless_mutation_count += 1
 
     def __delitem__(self, key):
         bytes_key = key.encode(_ENCODING)
@@ -285,7 +285,7 @@ cdef class LexborAttributes:
         if _remove_attr(<lxb_dom_node_t *> self.node, attr) != LXB_STATUS_OK:
             raise SelectolaxError("Can't remove attribute %r" % key)
         self.parser._mark_mutated()
-        self.parser._attr_mutation_count += 1
+        self.parser._harmless_mutation_count += 1
 
     def __getitem__(self, str key):
         bytes_key = key.encode(_ENCODING)

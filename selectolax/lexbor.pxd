@@ -339,7 +339,8 @@ cdef class LexborHTMLParser:
     cdef void _replace_fragment_children(self, const lxb_char_t *html, size_t html_len) except *
     cdef inline void _mark_mutated(self) noexcept
     cdef unsigned long _mutation_count
-    cdef unsigned long _attr_mutation_count
+    # Those of them that left every existing node in its place.
+    cdef unsigned long _harmless_mutation_count
     cdef object cached_script_texts
     cdef object cached_script_srcs
 

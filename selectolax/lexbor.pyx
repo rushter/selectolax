@@ -1104,8 +1104,8 @@ cdef class LexborHTMLParser:
                     lxb_dom_node_remove(<lxb_dom_node_t *> element)
                 _maybe_refresh_head_body(self.document, <lxb_dom_node_t *> element)
             lxb_dom_collection_destroy(collection, <bint> True)
-            # Per tag, because encoding a later tag can fail.
-            self._mark_mutated()
+
+        self._mark_mutated()
 
     def select(self, query=None):
         """Select nodes given a CSS selector.

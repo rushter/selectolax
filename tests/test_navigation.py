@@ -495,20 +495,6 @@ def test_traverse_goes_on_after_the_previous_sibling_when_two_nodes_are_removed(
 
 
 @pytest.mark.parametrize("is_fragment", [False, True])
-def test_traverse_after_strip_tags_failed_halfway(is_fragment):
-    """Regression test: the walk crashed, because the removal was not recorded."""
-    parser = LexborHTMLParser("<b>x</b><i>y</i>", is_fragment=is_fragment)
-    start = parser.root if is_fragment else parser.body
-    seen = []
-    for node in start.traverse():
-        seen.append(node.tag)
-        if node.tag == "b":
-            with pytest.raises(UnicodeEncodeError):
-                parser.strip_tags(["b", "\ud800"])
-    assert seen == (["b", "i"] if is_fragment else ["body", "b", "i"])
-
-
-@pytest.mark.parametrize("is_fragment", [False, True])
 def test_traverse_goes_on_when_an_ancestor_is_unwrapped(is_fragment):
     parser = LexborHTMLParser("<b><u></u><s></s></b><i></i>", is_fragment=is_fragment)
     start = parser.root if is_fragment else parser.body

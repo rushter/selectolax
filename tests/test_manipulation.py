@@ -683,6 +683,28 @@ def test_unwrap_tags():
     assert html_parser.body.html == "<body><div>Hello world!</div></body>"
 
 
+@pytest.mark.parametrize(
+    "tags", [["p", ""], ["p", "div p"], ["p", "p.x"], ["script "], ["123"]]
+)
+def test_strip_and_unwrap_tags_reject_invalid_names_before_mutating(tags):
+    # A tag list holds tag names, not selectors: "div p" used to strip the
+    # <p> through the node method, silently strip nothing through the
+    # parser method, and unwrap_tags() raised only after the valid entries
+    # before it had already been applied.
+    html = '<div><p class="x">a</p><script>evil</script></div>'
+    for apply in (
+        lambda parser: parser.strip_tags(tags),
+        lambda parser: parser.body.strip_tags(tags),
+        lambda parser: parser.unwrap_tags(tags),
+        lambda parser: parser.body.unwrap_tags(tags),
+    ):
+        html_parser = LexborHTMLParser(html)
+        before = html_parser.html
+        with pytest.raises(SelectolaxError, match="Invalid tag name"):
+            apply(html_parser)
+        assert html_parser.html == before
+
+
 def test_unwrap_empty_tags():
     html_parser = LexborHTMLParser(
         "<div><a href=>Hello</a> <i>world</i>!<i></i><a></a></div>"

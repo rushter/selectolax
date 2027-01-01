@@ -328,13 +328,11 @@ cdef class LexborAttributes:
         except KeyError:
             return default
 
-    def __contains__(self, key):
-        try:
-            self[key]
-        except KeyError:
-            return False
-        else:
-            return True
+    def __contains__(self, str key):
+        cdef bytes bytes_key = key.encode(_ENCODING)
+        return _attr_by_qualified_name(
+            self.node, <const lxb_char_t *> bytes_key, len(bytes_key)
+        ) != NULL
 
     def __repr__(self):
         cdef const lxb_char_t *c_text

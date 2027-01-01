@@ -166,6 +166,30 @@ def test_clone_of_empty_fragment_is_empty():
     assert cloned.root is None
 
 
+@pytest.mark.parametrize("html", ["", "<p>old</p>"])
+def test_clone_of_empty_fragment_can_be_populated(html):
+    parser = LexborHTMLParser(html, is_fragment=True)
+    if html:
+        parser.inner_html = ""
+    cloned = parser.clone()
+    assert cloned.html == ""
+    assert cloned.root is None
+
+    cloned.inner_html = "<p>filled</p>"
+    assert cloned.html == "<p>filled</p>"
+    assert cloned.css_first("p").text() == "filled"
+    assert parser.html == ""
+
+
+def test_clone_of_empty_fragment_preserves_context():
+    parser = LexborHTMLParser("", is_fragment=True, fragment_tag="tr")
+    cloned = parser.clone()
+    cloned.inner_html = "<td>cell</td>"
+    assert cloned.html == "<td>cell</td>"
+    assert cloned.css_first("td").text() == "cell"
+    assert parser.html == ""
+
+
 def test_clone_of_fragment_with_multiple_roots():
     parser = LexborHTMLParser("<div>a</div><span>b</span>", is_fragment=True)
     cloned = parser.clone()

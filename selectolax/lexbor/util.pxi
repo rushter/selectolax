@@ -15,12 +15,20 @@ _COMMENT_CLOSE = "-->"
 
 
 cdef inline void _validate_tags(list tags):
-    """Reject a tag list holding a non-string before anything is mutated.
+    """Reject a tag list holding a bad entry before anything is mutated.
 
     strip_tags()/unwrap_tags() apply the list one tag at a time, so a bad
     entry late in the list used to raise after the earlier tags had
     already been removed or unwrapped -- and, on the parser, as an
     AttributeError from calling .encode() on it.
+
+    An entry is a tag name, not a selector, and the two spellings of these
+    methods read it differently: the node method hands it to css(), so
+    "div p" stripped the <p>, while the parser method looks it up by tag
+    name and silently stripped nothing, as it did for a typo such as
+    "script ". Reject anything that is not a plain tag name (or "*", which
+    both readings take as every element) so the list means the same thing
+    either way and a typo is reported instead of leaving the tag in place.
     """
     for tag in tags:
         if not isinstance(tag, str):
@@ -28,6 +36,13 @@ cdef inline void _validate_tags(list tags):
                 "Argument 'tags' must contain only str, got %s"
                 % type(tag).__name__
             )
+        if tag == "*":
+            continue
+        if not tag or not (tag[0].isascii() and tag[0].isalpha()) or any(
+            not (char.isascii() and (char.isalnum() or char in "-_"))
+            for char in tag
+        ):
+            raise SelectolaxError(f"Invalid tag name {tag!r}")
 
 
 def create_tag(tag: str):

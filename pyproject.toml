@@ -77,6 +77,10 @@ skip = [
 ]
 test-skip = "*-macosx_arm64"
 
+[tool.cibuildwheel.pyodide]
+build = "cp314-pyodide_wasm32"
+test-command = "python -c \"from selectolax.lexbor import LexborHTMLParser; assert LexborHTMLParser('<p>hello</p>').css_first('p').text() == 'hello'\""
+
 [project.optional-dependencies]
 cython = [
     "Cython",

@@ -117,6 +117,90 @@ def test_detaching_body_leaves_head_reported():
     assert parser.html == "<html><head><title>Title</title></head><div>hi</div></html>"
 
 
+@pytest.mark.parametrize("target", ["head", "body"])
+@pytest.mark.parametrize(
+    "operation", ["insert_child", "insert_sibling", "replace_with"]
+)
+@pytest.mark.parametrize("move", [False, True])
+def test_head_and_body_follow_inserted_nodes(target: str, operation: str, move: bool):
+    source = LexborHTMLParser(_HEAD_BODY_HTML)
+    destination = LexborHTMLParser(_EMPTY_HEAD_BODY_HTML)
+    original = getattr(destination, target)
+    incoming = getattr(source, target)
+    other = "body" if target == "head" else "head"
+    source_other = getattr(source, other)
+    destination_other = getattr(destination, other)
+
+    if operation == "replace_with":
+        original.replace_with(incoming, move=move)
+    else:
+        original.decompose()
+        if operation == "insert_child":
+            root = destination.root
+            assert root is not None
+            root.insert_child(incoming, move=move)
+        elif target == "head":
+            destination_other.insert_before(incoming, move=move)
+        else:
+            destination_other.insert_after(incoming, move=move)
+
+    inserted = destination.css_first(target)
+    assert inserted is not None
+    assert inserted.html == incoming.html
+    assert getattr(destination, target) is not None
+    assert getattr(destination, target).mem_id == inserted.mem_id
+    assert getattr(destination, other).mem_id == destination_other.mem_id
+    assert getattr(source, other).mem_id == source_other.mem_id
+    if move:
+        assert getattr(source, target) is None
+        assert source.css_first(target) is None
+    else:
+        assert getattr(source, target).mem_id == incoming.mem_id
+
+
+def test_reinserting_a_detached_body_in_the_same_document():
+    parser = LexborHTMLParser(_HEAD_BODY_HTML)
+    body = parser.body
+    assert body is not None
+    body.decompose(recursive=False)
+    assert parser.body is None
+    root = parser.root
+    assert root is not None
+    root.insert_child(body, move=True)
+    assert parser.body is not None
+    assert parser.body.mem_id == body.mem_id
+
+
+def test_moving_body_after_unwrapping_html_keeps_head_reported():
+    source = LexborHTMLParser(_HEAD_BODY_HTML)
+    root = source.root
+    assert root is not None
+    root.unwrap()
+    head = source.head
+    body = source.body
+    assert head is not None and body is not None
+    destination = LexborHTMLParser(_EMPTY_HEAD_BODY_HTML)
+    original = destination.body
+    assert original is not None
+    original.replace_with(body, move=True)
+    assert source.body is None
+    assert source.head is not None
+    assert source.head.mem_id == head.mem_id
+    assert destination.body is not None
+    assert destination.body.html == body.html
+
+
+def test_inserting_head_or_body_into_a_fragment_keeps_properties_absent():
+    source = LexborHTMLParser(_HEAD_BODY_HTML)
+    fragment = LexborHTMLParser("<div></div>", is_fragment=True)
+    root, head, body = fragment.root, source.head, source.body
+    assert root is not None and head is not None and body is not None
+    root.insert_child(head)
+    root.insert_child(body)
+    assert fragment.head is None
+    assert fragment.body is None
+
+
 def test_iter_includes_text_nodes_when_requested():
     parser = LexborHTMLParser("<div><span>value</span><title>\n   \n</title></div>")
     div = parser.css_first("div")

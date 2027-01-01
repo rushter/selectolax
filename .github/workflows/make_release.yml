@@ -25,6 +25,9 @@ jobs:
             runs-on: macos-15-intel
           - os: macos-arm
             runs-on: macos-latest
+          - os: pyodide
+            platform: pyodide
+            runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4

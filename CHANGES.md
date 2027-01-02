@@ -7,6 +7,7 @@
   inside another element, which could also remove unrelated siblings via `strip_tags()`.
 
 - Fix loops over `attrs` ending early when the loop deletes an attribute.
+- Fix segfault in `traverse()` when the current node is removed, replaced or unwrapped during the walk.
 - Fix segfault when inserting into a cloned template content fragment #235
 - Update Lexbor. Fix `css()` and `select()` missing nodes when a pseudo-class such as `:is()`, `:where()`,
   `:not()` or `:has()` starts a selector and is followed by a descendant or `~` combinator, as in

@@ -533,6 +533,18 @@ class LexborNode:
         LexborNode
             Nodes encountered in depth-first order beginning with the current
             node, filtered according to the provided options.
+
+        Notes
+        -----
+        Covers the whole fragment when called on the root of an HTML fragment,
+        like ``iter()`` and ``text()`` do.
+
+        The current node can be removed, replaced or unwrapped during the walk.
+        A replacement is not visited, unless it was the only child of the node. The
+        walk ends when the current node is taken out of the walked tree together with
+        an ancestor, or when the starting node itself is unwrapped. When both
+        neighbours of the current node are removed in the same step as the node, the
+        walk goes on after its parent.
         """
 
     def replace_with(self, value: bytes | str | LexborNode, move: bool = False) -> None:

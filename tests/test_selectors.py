@@ -402,3 +402,16 @@ def test_attribute_length_filter_uses_exact_attribute_keys():
     assert not tree.select("a").any_attribute_longer_than("HREF", 0)
     assert not tree.select("use").any_attribute_longer_than("href", 2)
     assert tree.select("use").any_attribute_longer_than("xlink:href", 2)
+
+
+def test_css_results_are_independent_across_searches():
+    tree = LexborHTMLParser("<main><p>one</p><p>two</p><span>three</span></main>")
+    first = tree.css("p")
+    second = tree.css("span")
+
+    assert [node.text() for node in first] == ["one", "two"]
+    assert [node.text() for node in second] == ["three"]
+    first.clear()
+    assert tree.css_first("p").text() == "one"
+    assert len(tree.css("p")) == 2
+    assert [node.text() for node in second] == ["three"]

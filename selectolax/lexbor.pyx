@@ -137,10 +137,12 @@ cdef inline void _refresh_head_body(lxb_html_document_t* document):
             break
         html_node = html_node.next
 
+    # Unwrapping <html> promotes its head/body to document children. Keep
+    # reporting the remaining element if one is subsequently removed or moved.
     if html_node == NULL:
-        return
-
-    child = html_node.first_child
+        child = document.dom_document.node.first_child
+    else:
+        child = html_node.first_child
     while child != NULL:
         if lxb_dom_node_tag_id_noi(child) == LXB_TAG_HEAD:
             document.head = <lxb_html_head_element_t *> child

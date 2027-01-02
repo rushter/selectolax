@@ -76,6 +76,7 @@ cdef lxb_dom_node_t *_node_to_insert(LexborNode target, LexborNode value, bint m
         if _is_inclusive_ancestor(<lxb_dom_node_t *> value.node, target.node):
             raise SelectolaxError("Can't move a node into its own subtree.")
         lxb_dom_node_remove(<lxb_dom_node_t *> value.node)
+        _maybe_refresh_head_body(value.parser.document, value.node)
         return <lxb_dom_node_t *> value.node
 
     new_node = lxb_dom_document_import_node(
@@ -87,8 +88,19 @@ cdef lxb_dom_node_t *_node_to_insert(LexborNode target, LexborNode value, bint m
         raise SelectolaxError("Can't create a new node")
     if move:
         lxb_dom_node_remove(<lxb_dom_node_t *> value.node)
+        _maybe_refresh_head_body(value.parser.document, value.node)
         value.parser._mark_mutated()
     return new_node
+
+
+cdef inline void _maybe_refresh_inserted_head_body(
+    lxb_html_document_t *document, lxb_dom_node_t *node
+):
+    # Node insertion bypasses Lexbor's parser insertion modes, so installing
+    # a replacement head/body must refresh the cache after it is attached.
+    cdef lxb_tag_id_t tag_id = lxb_dom_node_tag_id_noi(node)
+    if tag_id == LXB_TAG_HEAD or tag_id == LXB_TAG_BODY:
+        _refresh_head_body(document)
 
 
 cdef LexborNode _template_content_node(LexborNode template_node):
@@ -1139,6 +1151,7 @@ cdef class LexborNode:
             _maybe_refresh_head_body(
                 self.parser.document, <lxb_dom_node_t *> self.node
             )
+            _maybe_refresh_inserted_head_body(self.parser.document, new_node)
         else:
             raise SelectolaxError("Expected a string or LexborNode instance, but %s found" % type(value).__name__)
 
@@ -1187,6 +1200,7 @@ cdef class LexborNode:
         elif isinstance(value, LexborNode):
             new_node = _node_to_insert(self, value, move)
             lxb_dom_node_insert_before(self.node, new_node)
+            _maybe_refresh_inserted_head_body(self.parser.document, new_node)
         else:
             raise SelectolaxError("Expected a string or LexborNode instance, but %s found" % type(value).__name__)
 
@@ -1237,6 +1251,7 @@ cdef class LexborNode:
         elif isinstance(value, LexborNode):
             new_node = _node_to_insert(self, value, move)
             lxb_dom_node_insert_after(self.node, new_node)
+            _maybe_refresh_inserted_head_body(self.parser.document, new_node)
         else:
             raise SelectolaxError("Expected a string or LexborNode instance, but %s found" % type(value).__name__)
 
@@ -1287,6 +1302,7 @@ cdef class LexborNode:
         elif isinstance(value, LexborNode):
             new_node = _node_to_insert(self, value, move)
             lxb_dom_node_insert_child(self.node, new_node)
+            _maybe_refresh_inserted_head_body(self.parser.document, new_node)
         else:
             raise SelectolaxError("Expected a string or LexborNode instance, but %s found" % type(value).__name__)
 

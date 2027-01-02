@@ -12,12 +12,6 @@ import logging
 
 logger = logging.getLogger("selectolax")
 
-_TAG_TO_NAME = {
-    LXB_TAG__EM_DOCTYPE: "-doctype",
-    LXB_TAG__TEXT: "-text",
-    LXB_TAG__EM_COMMENT: "-comment",
-    LXB_TAG__DOCUMENT: "-document",
-}
 ctypedef fused str_or_LexborNode:
     str
     bytes
@@ -636,8 +630,14 @@ cdef class LexborNode:
         cdef size_t str_len = 0
         cdef lxb_tag_id_t tag_id = lxb_dom_node_tag_id_noi(self.node)
 
-        if tag_id in _TAG_TO_NAME:
-            return _TAG_TO_NAME[tag_id]
+        if tag_id == LXB_TAG__EM_DOCTYPE:
+            return "-doctype"
+        if tag_id == LXB_TAG__TEXT:
+            return "-text"
+        if tag_id == LXB_TAG__EM_COMMENT:
+            return "-comment"
+        if tag_id == LXB_TAG__DOCUMENT:
+            return "-document"
 
         if not _is_node_type(self.node, LXB_DOM_NODE_TYPE_ELEMENT):
             return None

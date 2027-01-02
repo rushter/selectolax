@@ -145,7 +145,8 @@ cdef class LexborCSSSelector:
             status = lxb_selectors_find(self.selectors, node.node, selectors_list,
                                         <lxb_selectors_cb_f>css_finder_callback, <void*>self)
         lxb_selectors_opt_set(self.selectors, LXB_SELECTORS_OPT_MATCH_ROOT)
-        results = list(self.results)
+        # Transfer the completed list instead of allocating a second copy.
+        results = self.results
         self.results = []
         self.current_node = None
         self._wrapper_to_skip = 0
